@@ -4,6 +4,7 @@ Uses pydantic-settings so every value is typed and validated at startup.
 """
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,12 +20,17 @@ class Settings(BaseSettings):
 
     # --- AWS / Bedrock ---
     aws_region: str = "us-east-1"
-    # DeepSeek V3.2 and GLM 4.7 Flash are served directly on Bedrock (no
-    # inference profile needed). Both support the Converse API + structured
-    # output. GLM-Flash is fast/cheap for high-volume extraction; DeepSeek
-    # V3.2 is a stronger reasoner for final synthesis.
-    extraction_model_id: str = "zai.glm-4.7-flash"
-    synthesis_model_id: str = "deepseek.v3.2"
+    # Optional: put keys in .env. boto3 only reads os.environ / ~/.aws, so
+    # get_settings() copies these out. Prefer a real AWS_ACCESS_KEY_ID in the
+    # process environment when possible.
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    aws_session_token: str = ""
+    # Long-term Bedrock API key from the Bedrock console (bearer auth).
+    aws_bearer_token_bedrock: str = ""
+    # Kimi K2.5 is served on Bedrock as moonshotai.kimi-k2.5 (Converse API).
+    extraction_model_id: str = "moonshotai.kimi-k2.5"
+    synthesis_model_id: str = "moonshotai.kimi-k2.5"
     embedding_model_id: str = "amazon.titan-embed-text-v2:0"
 
     # --- Provider selection ---
@@ -96,7 +102,24 @@ class Settings(BaseSettings):
         return bool(self.deepgram_api_key.strip())
 
 
+def _export_aws_for_boto3(s: Settings) -> None:
+    """Copy AWS fields into os.environ so boto3 / langchain-aws can see them."""
+    if s.aws_region.strip():
+        os.environ["AWS_REGION"] = s.aws_region.strip()
+        os.environ["AWS_DEFAULT_REGION"] = s.aws_region.strip()
+    if s.aws_access_key_id.strip():
+        os.environ["AWS_ACCESS_KEY_ID"] = s.aws_access_key_id.strip()
+    if s.aws_secret_access_key.strip():
+        os.environ["AWS_SECRET_ACCESS_KEY"] = s.aws_secret_access_key.strip()
+    if s.aws_session_token.strip():
+        os.environ["AWS_SESSION_TOKEN"] = s.aws_session_token.strip()
+    if s.aws_bearer_token_bedrock.strip():
+        os.environ["AWS_BEARER_TOKEN_BEDROCK"] = s.aws_bearer_token_bedrock.strip()
+
+
 @lru_cache
 def get_settings() -> Settings:
     """Cached settings singleton."""
-    return Settings()
+    settings = Settings()
+    _export_aws_for_boto3(settings)
+    return settings

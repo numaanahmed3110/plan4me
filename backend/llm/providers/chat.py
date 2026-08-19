@@ -39,11 +39,11 @@ class BedrockChatProvider(ChatProvider):
 
     name = "bedrock"
     # Overridden by model_for(); Bedrock keeps its legacy setting names.
-    default_extraction_model = "zai.glm-4.7-flash"
-    default_synthesis_model = "deepseek.v3.2"
+    default_extraction_model = "moonshotai.kimi-k2.5"
+    default_synthesis_model = "moonshotai.kimi-k2.5"
 
     # Providers on Bedrock that do not advertise streaming through Converse.
-    _NON_STREAMING_PREFIXES = ("zai.", "deepseek.")
+    _NON_STREAMING_PREFIXES = ("zai.", "deepseek.", "moonshotai.")
 
     def model_for(self, role):  # noqa: ANN001, ANN201
         """Resolve in precedence order: generic override, legacy id, default.
